@@ -1,0 +1,17 @@
+[Unit]
+Description=Simple Flask Web Application
+After=network.target
+
+[Service]
+User=root
+WorkingDirectory=/opt/simple-webapp-flask
+Environment="FLASK_APP=app.py"
+Environment="DB_HOST={{ db_host }}"
+Environment="DB_NAME={{ db_name }}"
+Environment="DB_USER={{ db_user }}"
+Environment="DB_PASSWORD={{ db_password }}"
+ExecStart=/usr/bin/flask run --host=0.0.0.0 --port=5000
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

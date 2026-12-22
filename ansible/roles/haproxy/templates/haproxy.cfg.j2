@@ -1,0 +1,29 @@
+global
+    log /dev/log local0
+    maxconn 2048
+    user haproxy
+    group haproxy
+    daemon
+
+defaults
+    log global
+    mode http
+    option httplog
+    timeout connect 5s
+    timeout client  30s
+    timeout server  30s
+
+frontend http_in
+    bind *:80
+    redirect scheme https code 301 if !{ ssl_fc }
+
+frontend https_in
+    bind *:443 ssl crt /etc/haproxy/certs/webapp.pem
+    default_backend flask_backends
+
+backend flask_backends
+    balance roundrobin
+    option httpchk GET /
+{% for host in groups['backend'] %}
+    server {{ host }} {{ hostvars[host]['ansible_host'] }}:5000 check
+{% endfor %}

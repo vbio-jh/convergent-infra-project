@@ -1,0 +1,47 @@
+---
+- name: Install HAProxy and Certbot
+  apt:
+    name:
+      - haproxy
+      - certbot
+    state: present
+    update_cache: true
+
+- name: Ensure certs directory exists
+  file:
+    path: /etc/haproxy/certs
+    state: directory
+    mode: '0700'
+
+- name: Stop HAProxy before Certbot standalone challenge
+  systemd:
+    name: haproxy
+    state: stopped
+  ignore_errors: true
+
+- name: Obtain Let's Encrypt SSL certificate
+  command: >
+    certbot certonly --standalone --non-interactive --agree-tos
+    -m {{ certbot_email }} -d {{ domain_name }}
+  args:
+    creates: "/etc/letsencrypt/live/{{ domain_name }}/fullchain.pem"
+
+- name: Combine fullchain and privkey for HAProxy
+  shell: >
+    cat /etc/letsencrypt/live/{{ domain_name }}/fullchain.pem
+    /etc/letsencrypt/live/{{ domain_name }}/privkey.pem
+    > /etc/haproxy/certs/webapp.pem
+  args:
+    creates: /etc/haproxy/certs/webapp.pem
+
+- name: Deploy HAProxy configuration
+  template:
+    src: haproxy.cfg.j2
+    dest: /etc/haproxy/haproxy.cfg
+  notify: Restart haproxy
+
+- name: Enable and start HAProxy
+  systemd:
+    name: haproxy
+    enabled: true
+    state: started
